@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TATE TRADEZ | Trading Journal</title>
+<style>
+:root{--bg:#070b14;--panel:#0d1424;--side:#0b1a33;--line:#1b2640;--gold:#c9a227;--tx:#e6e9f0;--mut:#8791a7;--g:#2f9e63;--r:#d9534f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,Segoe UI,sans-serif}
+h1,h2,h3,.big{font-family:Georgia,'Times New Roman',serif;font-weight:700;margin:0}
+a{color:inherit;text-decoration:none}
+#side{position:fixed;inset:0 auto 0 0;width:240px;background:var(--side);padding:16px 12px;display:flex;flex-direction:column;gap:6px;transition:transform .2s;z-index:5}
+#side a{padding:12px 14px;border-radius:8px;font-weight:600;border-left:3px solid transparent}
+#side a.on{background:#0a1226;border-left-color:var(--gold)}
+#side a:hover{background:#0a1226}
+#wrap{margin-left:240px}
+header{background:#0a1530;border-bottom:2px solid var(--gold);padding:14px 24px;display:flex;align-items:center;gap:14px}
+header small{color:var(--mut);display:block}
+#burger{display:none;background:none;border:1px solid var(--line);color:var(--tx);border-radius:6px;padding:6px 10px;font-size:18px}
+main{max-width:1100px;margin:0 auto;padding:24px}
+.panel,.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
+.card small{color:var(--mut);display:block}
+.card .big{font-size:24px}
+.card.hl{border-color:var(--gold)}
+.g{color:var(--g)}.r{color:var(--r)}
+.two{display:grid;grid-template-columns:1fr 2fr;gap:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label{display:flex;flex-direction:column;gap:4px;color:var(--mut);font-size:13px}
+input,select,textarea{background:#080e1c;border:1px solid var(--line);color:var(--tx);border-radius:6px;padding:9px;font:inherit}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.full{grid-column:1/-1}
+.chk{flex-direction:row;align-items:center;gap:8px;color:var(--tx)}
+.chk input{width:auto}
+button.b{background:var(--gold);color:#111;border:0;border-radius:6px;padding:10px 18px;font-weight:700;cursor:pointer}
+button.s{background:none;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button.d{color:var(--r)}
+.trade{margin-bottom:12px}
+.trade .top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.trade .top b:first-child{font-size:16px}
+.tag{border:1px solid var(--line);border-radius:20px;padding:1px 10px;font-size:12px;color:var(--mut)}
+.thumbs{display:flex;gap:8px;margin-top:10px}
+.thumbs img,.prev img{max-height:110px;border-radius:6px;border:1px solid var(--line);cursor:zoom-in}
+.prev img{max-width:100%}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:16px;align-items:center;text-align:center;cursor:pointer;min-height:150px;justify-content:center}
+.drop:hover,.drop.over{border-color:var(--gold)}
+.drop b{color:var(--tx);font-family:Georgia,serif;font-size:16px}
+.drop .prev img{max-height:220px;cursor:default}
+.empty{color:var(--mut);padding:24px;text-align:center;border:1px dashed var(--line);border-radius:8px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.day{min-height:70px;border:1px solid var(--line);border-radius:6px;padding:6px;background:var(--panel)}
+.day.e{border:0;background:none}
+.day span{display:block;font-size:12px;margin-top:4px}
+.day.w{background:#10301f;border-color:var(--g)}
+.day.l{background:#341617;border-color:var(--r)}
+.dow{color:var(--mut);font-size:12px;text-align:center}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:500}
+#lb{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
+#lb img{max-width:94%;max-height:94%}
+@media(max-width:800px){
+ .shots{grid-template-columns:1fr}
+ #side{transform:translateX(-100%)}
+ body.open #side{transform:none}
+ #wrap{margin-left:0}
+ #burger{display:block}
+ .two{grid-template-columns:1fr}
+ main{padding:14px}
+}
+</style>
+</head>
+<body>
+<nav id="side">
+ <h3 style="padding:8px 14px 14px">Menu</h3>
+ <a href="#dashboard" data-v="dashboard">Dashboard</a>
+ <a href="#new" data-v="new" onclick="editId=null">New trade</a>
+ <a href="#journal" data-v="journal">Journal</a>
+ <a href="#calendar" data-v="calendar">Calendar</a>
+ <a href="#metrics" data-v="metrics">Metrics</a>
+ <a href="#calculator" data-v="calculator">Calculator</a>
+ <a href="#settings" data-v="settings">Settings</a>
+</nav>
+<div id="wrap">
+ <header>
+  <button id="burger" aria-label="Open menu" onclick="document.body.classList.toggle('open')">☰</button>
+  <div><h1 id="title" style="letter-spacing:.06em;color:var(--gold)">TATE TRADEZ</h1><small>Trading journal · log each trade with before and after screenshots</small></div>
+ </header>
+ <main id="main"></main>
+</div>
+<div id="lb" onclick="this.style.display='none'"></div>
+
+<script>
+const $=s=>document.querySelector(s), KEY='tj_v1';
+const PAIRS=['XAUUSD','NAS100','SPX 500','EURUSD'];
+let S, editId=null, imgs={before:'',after:''}, cal=new Date();
+cal.setDate(1);
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+S=S||{settings:{name:'My Trading Journal',balance:5000,rules:['Waited for confirmation','Risked max 1%','Followed my plan','Set stop loss before entry']},trades:[]};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Storage is full. Export a backup, then delete old trades.')}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const cls=n=>n>0?'g':n<0?'r':'';
+
+function stats(){
+ const T=S.trades, C=T.filter(t=>t.status==='closed').sort((a,b)=>a.date.localeCompare(b.date));
+ const W=C.filter(t=>t.pnl>0), L=C.filter(t=>t.pnl<0);
+ const net=C.reduce((a,t)=>a+t.pnl,0);
+ const rrs=C.filter(t=>t.risk>0).map(t=>t.pnl/t.risk);
+ const rules=S.settings.rules;
+ const followed=T.filter(t=>rules.length&&rules.every(r=>(t.ticked||[]).includes(r))).length;
+ const gp=W.reduce((a,t)=>a+t.pnl,0), gl=Math.abs(L.reduce((a,t)=>a+t.pnl,0));
+ let bal=S.settings.balance, peak=bal, dd=0; const byDay={};
+ C.forEach(t=>{bal+=t.pnl;peak=Math.max(peak,bal);dd=Math.max(dd,peak-bal);byDay[t.date]=bal});
+ return {T,C,W,L,net,bal:S.settings.balance+net,
+  winRate:C.length?W.length/C.length*100:0,
+  avgRR:rrs.length?rrs.reduce((a,b)=>a+b,0)/rrs.length:0,
+  rf:T.length?followed/T.length*100:0,
+  open:T.filter(t=>t.status==='open').length,
+  pf:gl?gp/gl:(gp?Infinity:0), dd, byDay,
+  avgW:W.length?gp/W.length:0, avgL:L.length?-gl/L.length:0,
+  exp:C.length?net/C.length:0};
+}
+
+function donut(w,l){
+ const t=w+l,p=t?w/t:0,c=2*Math.PI*52;
+ return `<svg viewBox="0 0 120 120" width="150" role="img" aria-label="Win rate ${Math.round(p*100)}%"><circle cx="60" cy="60" r="52" fill="none" stroke="${t?'#d9534f':'#1b2640'}" stroke-width="12"/><circle cx="60" cy="60" r="52" fill="none" stroke="#2f9e63" stroke-width="12" stroke-dasharray="${p*c} ${c}" transform="rotate(-90 60 60)"/><text x="60" y="67" text-anchor="middle" fill="#e6e9f0" font-size="22" font-family="Georgia">${Math.round(p*100)}%</text></svg>`;
+}
+function curve(st){
+ const days=Object.keys(st.byDay).sort();
+ if(!days.length)return '<div class="empty">Save your first closed trade to see the balance curve.</div>';
+ const pts=[S.settings.balance,...days.map(d=>st.byDay[d])];
+ const mn=Math.min(...pts),mx=Math.max(...pts),rg=(mx-mn)||1;
+ const xy=pts.map((v,i)=>[i/(pts.length-1||1)*580+10,180-(v-mn)/rg*160]);
+ const line=xy.map(p=>p.join(',')).join(' ');
+ return `<svg viewBox="0 0 600 200" style="width:100%" role="img" aria-label="Account balance by day"><polyline points="${line}" fill="none" stroke="#c9a227" stroke-width="2"/>${xy.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#c9a227"/>`).join('')}</svg><small style="color:var(--mut)">${days[0]} to ${days[days.length-1]} · low ${money(mn)} · high ${money(mx)}</small>`;
+}
+
+function dashboard(){
+ const s=stats();
+ return `<div class="cards">
+ <div class="card hl"><small>Account balance</small><div class="big">${money(s.bal)}</div></div>
+ <div class="card"><small>Net profit / loss</small><div class="big ${cls(s.net)}">${money(s.net)}</div></div>
+ <div class="card"><small>Total trades</small><div class="big">${s.T.length}</div></div>
+ <div class="card"><small>Win trades</small><div class="big g">${s.W.length}</div></div>
+ <div class="card"><small>Loss trades</small><div class="big r">${s.L.length}</div></div>
+ <div class="card"><small>Win rate</small><div class="big">${s.winRate.toFixed(0)}%</div></div>
+ <div class="card"><small>Average RR</small><div class="big">${s.avgRR.toFixed(2)}</div></div>
+ <div class="card"><small>Rules followed</small><div class="big">${s.rf.toFixed(0)}%</div></div>
+ <div class="card"><small>Open trades</small><div class="big">${s.open}</div></div></div>
+ <div class="two"><div class="panel"><h3>Wins vs losses</h3><div style="text-align:center;padding:12px">${donut(s.W.length,s.L.length)}</div></div>
+ <div class="panel"><h3 style="margin-bottom:10px">Account balance by day</h3>${curve(s)}</div></div>`;
+}
+
+function newTrade(){
+ const t=S.trades.find(x=>x.id===editId)||{date:new Date().toISOString().slice(0,10),dir:'Buy',status:'open',ticked:[]};
+ imgs={before:t.before||'',after:t.after||''};
+ const v=k=>esc(t[k]);
+ return `<h2 style="margin-bottom:14px">${editId?'Edit trade':'New trade'}</h2><div class="panel grid">
+ <div class="full shots">${drop('before','Before screenshot',t.before)}${drop('after','After screenshot',t.after)}</div>
+ <label>Date<input id="f_date" type="date" value="${t.date}"></label>
+ <label>Pair<select id="f_pair">${PAIRS.map(p=>`<option ${t.pair===p?'selected':''}>${p}</option>`).join('')}</select></label>
+ <label>Direction<select id="f_dir"><option ${t.dir==='Buy'?'selected':''}>Buy</option><option ${t.dir==='Sell'?'selected':''}>Sell</option></select></label>
+ <label>Entry<input id="f_entry" type="number" step="any" value="${v('entry')}"></label>
+ <label>Stop loss<input id="f_sl" type="number" step="any" value="${v('sl')}"></label>
+ <label>Take profit<input id="f_tp" type="number" step="any" value="${v('tp')}"></label>
+ <label>Risk ($)<input id="f_risk" type="number" step="any" value="${v('risk')}"></label>
+ <label>Status<select id="f_status"><option value="open" ${t.status==='open'?'selected':''}>Open</option><option value="closed" ${t.status==='closed'?'selected':''}>Closed</option></select></label>
+ <label>Result P/L ($, when closed)<input id="f_pnl" type="number" step="any" value="${t.status==='closed'?v('pnl'):''}"></label>
+ <div class="full"><label>Rules checklist</label>${S.settings.rules.map(r=>`<label class="chk"><input type="checkbox" class="rule" value="${esc(r)}" ${(t.ticked||[]).includes(r)?'checked':''}>${esc(r)}</label>`).join('')||'<small>Add rules in Settings.</small>'}</div>
+ <label class="full">Notes and emotions<textarea id="f_notes" rows="3">${v('notes')}</textarea></label>
+ <div class="full"><button class="b" onclick="saveTrade()">Save trade</button></div></div>`;
+}
+function drop(k,label,src){
+ return `<label class="drop"><b>${label}</b><span>Click to upload, or drop an image here</span><input type="file" accept="image/*" hidden onchange="pick('${k}',this)"><div class="prev" id="p_${k}">${src?`<img src="${src}">`:''}</div></label>`;
+}
+function pick(k,inp){
+ const f=inp.files[0]; if(!f)return;
+ const r=new FileReader();
+ r.onload=()=>{const im=new Image();im.onload=()=>{
+  const s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');
+  c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  imgs[k]=c.toDataURL('image/jpeg',.7);$('#p_'+k).innerHTML=`<img src="${imgs[k]}">`;};im.src=r.result};
+ r.readAsDataURL(f);
+}
+function saveTrade(){
+ const g=id=>$('#f_'+id).value, pair=g('pair');
+ if(!PAIRS.includes(pair)){alert('Choose a pair from the list.');return}
+ const status=g('status');
+ const o={id:editId||Date.now().toString(36),date:g('date'),pair,dir:g('dir'),entry:g('entry'),sl:g('sl'),tp:g('tp'),
+  risk:parseFloat(g('risk'))||0,status,pnl:status==='closed'?(parseFloat(g('pnl'))||0):0,notes:g('notes'),
+  ticked:[...document.querySelectorAll('.rule:checked')].map(x=>x.value),before:imgs.before,after:imgs.after};
+ const i=S.trades.findIndex(x=>x.id===o.id);
+ i>=0?S.trades[i]=o:S.trades.push(o);
+ save();editId=null;location.hash='#journal';
+}
+
+function journal(){
+ const T=[...S.trades].sort((a,b)=>b.date.localeCompare(a.date));
+ if(!T.length)return '<h2 style="margin-bottom:14px">Journal</h2><div class="empty">No trades yet. Log your first one under New trade.</div>';
+ return '<h2 style="margin-bottom:14px">Journal</h2>'+T.map(t=>{
+  const rr=t.status==='closed'&&t.risk>0?(t.pnl/t.risk).toFixed(2)+'R':'';
+  return `<div class="card trade"><div class="top"><b>${esc(t.pair)}</b><span class="tag">${t.dir}</span><span class="tag">${t.status}</span>
+  <span>${t.date}</span>${t.status==='closed'?`<b class="${cls(t.pnl)}">${money(t.pnl)}</b>`:''}<span>${rr}</span>
+  <span style="margin-left:auto;display:flex;gap:6px"><button class="s" onclick="edit('${t.id}')">Edit</button><button class="s d" onclick="del('${t.id}')">Delete</button></span></div>
+  <div style="color:var(--mut);margin-top:6px">Rules: ${(t.ticked||[]).length}/${S.settings.rules.length}${t.notes?' · '+esc(t.notes):''}</div>
+  ${t.before||t.after?`<div class="thumbs">${t.before?`<img src="${t.before}" alt="Before" onclick="zoom(this.src)">`:''}${t.after?`<img src="${t.after}" alt="After" onclick="zoom(this.src)">`:''}</div>`:''}</div>`}).join('');
+}
+function edit(id){editId=id;location.hash='#new'}
+function del(id){if(confirm('Delete this trade?')){S.trades=S.trades.filter(t=>t.id!==id);save();route()}}
+function zoom(src){$('#lb').innerHTML=`<img src="${src}">`;$('#lb').style.display='flex'}
+
+function calMove(n){cal.setMonth(cal.getMonth()+n);route()}
+function calendar(){
+ const y=cal.getFullYear(),m=cal.getMonth(),first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(),by={};
+ S.trades.filter(t=>t.status==='closed').forEach(t=>by[t.date]=(by[t.date]||0)+t.pnl);
+ let cells='',tot=0;
+ for(let i=0;i<first;i++)cells+='<div class="day e"></div>';
+ for(let d=1;d<=days;d++){
+  const k=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`,v=by[k];
+  if(v!==undefined)tot+=v;
+  cells+=`<div class="day ${v>0?'w':v<0?'l':''}"><b>${d}</b>${v!==undefined?`<span class="${cls(v)}">${money(v)}</span>`:''}</div>`;
+ }
+ return `<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><button class="s" onclick="calMove(-1)">Previous</button>
+ <h2>${cal.toLocaleString(undefined,{month:'long',year:'numeric'})}</h2><button class="s" onclick="calMove(1)">Next</button>
+ <b class="${cls(tot)}" style="margin-left:auto">Month: ${money(tot)}</b></div>
+ <div class="cal">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div>`;
+}
+
+function metrics(){
+ const s=stats(), pairs={};
+ s.C.forEach(t=>{const p=pairs[t.pair]||(pairs[t.pair]={n:0,w:0,pnl:0});p.n++;p.pnl+=t.pnl;if(t.pnl>0)p.w++});
+ const rows=Object.entries(pairs).sort((a,b)=>b[1].pnl-a[1].pnl).map(([k,p])=>`<tr><td>${esc(k)}</td><td>${p.n}</td><td>${(p.w/p.n*100).toFixed(0)}%</td><td class="${cls(p.pnl)}">${money(p.pnl)}</td></tr>`).join('');
+ const c=(l,v)=>`<div class="card"><small>${l}</small><div class="big">${v}</div></div>`;
+ return `<h2 style="margin-bottom:14px">Metrics</h2><div class="cards">
+ ${c('Profit factor',s.pf===Infinity?'∞':s.pf.toFixed(2))}${c('Expectancy per trade',money(s.exp))}${c('Max drawdown',money(s.dd))}
+ ${c('Average win',money(s.avgW))}${c('Average loss',money(s.avgL))}</div>
+ <div class="panel"><h3 style="margin-bottom:8px">Performance by pair</h3>${rows?`<table><tr><th>Pair</th><th>Trades</th><th>Win rate</th><th>P/L</th></tr>${rows}</table>`:'<div class="empty">Close a trade to see pair stats.</div>'}</div>`;
+}
+
+function calculator(){
+ return `<h2 style="margin-bottom:14px">Position size calculator</h2><div class="panel grid">
+ <label>Account balance ($)<input id="c_bal" type="number" value="${stats().bal.toFixed(2)}" oninput="calc()"></label>
+ <label>Risk (%)<input id="c_r" type="number" step="any" value="1" oninput="calc()"></label>
+ <label>Stop loss (pips)<input id="c_p" type="number" step="any" value="20" oninput="calc()"></label>
+ <label>Pip value per 1.00 lot ($)<input id="c_v" type="number" step="any" value="10" oninput="calc()"></label>
+ <div class="full card" id="c_out"></div></div>
+ <p style="color:var(--mut)">Pip value is about $10 per lot on most USD-quoted pairs. Gold and indices differ, so check your broker.</p>`;
+}
+function calc(){
+ const b=+$('#c_bal').value,r=+$('#c_r').value,p=+$('#c_p').value,v=+$('#c_v').value,risk=b*r/100,lots=p>0&&v>0?risk/(p*v):0;
+ $('#c_out').innerHTML=`<small>Risk amount</small><div class="big">${money(risk)}</div><small style="margin-top:8px">Lot size</small><div class="big">${lots.toFixed(2)}</div>`;
+}
+
+function settings(){
+ const s=S.settings;
+ return `<h2 style="margin-bottom:14px">Settings</h2><div class="panel grid">
+ <label>Starting balance ($)<input id="s_bal" type="number" step="any" value="${s.balance}"></label>
+ <label class="full">Trading rules (one per line)<textarea id="s_rules" rows="5">${esc(s.rules.join('\n'))}</textarea></label>
+ <div class="full"><button class="b" onclick="saveSettings()">Save settings</button></div></div>
+ <div class="panel" style="margin-top:16px"><h3 style="margin-bottom:6px">Backup</h3>
+ <p style="color:var(--mut)">Trades are stored in this browser only. Export a backup regularly.</p>
+ <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="s" onclick="exportData()">Export backup</button>
+ <label style="flex-direction:row;align-items:center">Import <input type="file" accept=".json" onchange="importData(this)"></label>
+ <button class="s d" onclick="resetAll()">Delete everything</button></div></div>`;
+}
+function saveSettings(){
+ S.settings.balance=parseFloat($('#s_bal').value)||0;
+ S.settings.rules=$('#s_rules').value.split('\n').map(x=>x.trim()).filter(Boolean);
+ save();alert('Settings saved.');
+}
+function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='journal-backup.json';a.click()}
+function importData(inp){
+ const f=inp.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.trades||!d.settings)throw 0;S=d;save();route()}catch(e){alert('That file is not a valid backup.')}};
+ r.readAsText(f);
+}
+function resetAll(){if(confirm('Delete ALL trades and settings? This cannot be undone.')){localStorage.removeItem(KEY);location.reload()}}
+
+const views={dashboard,new:newTrade,journal,calendar,metrics,calculator,settings};
+function route(){
+ const h=(location.hash||'#dashboard').slice(1), v=views[h]?h:'dashboard';
+ document.querySelectorAll('#side a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+ $('#main').innerHTML=views[v]();
+ if(v==='calculator')calc();
+ document.body.classList.remove('open');window.scrollTo(0,0);
+}
+addEventListener('hashchange',route);
+document.addEventListener('dragover',e=>{const d=e.target.closest&&e.target.closest('.drop');if(d){e.preventDefault();d.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.closest('.drop');if(d)d.classList.remove('over')});
+document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('.drop');if(!d)return;e.preventDefault();d.classList.remove('over');
+ const inp=d.querySelector('input');if(e.dataTransfer.files[0]){inp.files=e.dataTransfer.files;inp.dispatchEvent(new Event('change'))}});
+route();
+</script>
+</body>
+</html>
