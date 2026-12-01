@@ -95,6 +95,8 @@ th{color:var(--mut);font-weight:500}
 <script>
 const $=s=>document.querySelector(s), KEY='tj_v1';
 const PAIRS=['XAUUSD','NAS100','SPX 500','EURUSD'];
+const PCFG={'XAUUSD':{pip:0.1,c:100},'NAS100':{pip:1,c:1},'SPX 500':{pip:1,c:1},'EURUSD':{pip:0.0001,c:100000}};
+let riskTouched=false;
 let S, editId=null, imgs={before:'',after:''}, cal=new Date();
 cal.setDate(1);
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -157,21 +159,51 @@ function dashboard(){
 function newTrade(){
  const t=S.trades.find(x=>x.id===editId)||{date:new Date().toISOString().slice(0,10),dir:'Buy',status:'open',ticked:[]};
  imgs={before:t.before||'',after:t.after||''};
- const v=k=>esc(t[k]);
+ const v=k=>esc(t[k]), pc=PCFG[t.pair||PAIRS[0]]; riskTouched=!!t.risk;
  return `<h2 style="margin-bottom:14px">${editId?'Edit trade':'New trade'}</h2><div class="panel grid">
  <div class="full shots">${drop('before','Before screenshot',t.before)}${drop('after','After screenshot',t.after)}</div>
  <label>Date<input id="f_date" type="date" value="${t.date}"></label>
- <label>Pair<select id="f_pair">${PAIRS.map(p=>`<option ${t.pair===p?'selected':''}>${p}</option>`).join('')}</select></label>
+ <label>Pair<select id="f_pair" onchange="pairChange()">${PAIRS.map(p=>`<option ${t.pair===p?'selected':''}>${p}</option>`).join('')}</select></label>
  <label>Direction<select id="f_dir"><option ${t.dir==='Buy'?'selected':''}>Buy</option><option ${t.dir==='Sell'?'selected':''}>Sell</option></select></label>
- <label>Entry<input id="f_entry" type="number" step="any" value="${v('entry')}"></label>
- <label>Stop loss<input id="f_sl" type="number" step="any" value="${v('sl')}"></label>
- <label>Take profit<input id="f_tp" type="number" step="any" value="${v('tp')}"></label>
- <label>Risk ($)<input id="f_risk" type="number" step="any" value="${v('risk')}"></label>
+ <label>Entry<input id="f_entry" type="number" step="any" oninput="tcalc()" value="${v('entry')}"></label>
+ <label>Stop loss<input id="f_sl" type="number" step="any" oninput="tcalc()" value="${v('sl')}"></label>
+ <label>Take profit<input id="f_tp" type="number" step="any" oninput="tcalc()" value="${v('tp')}"></label>
+ <label>Lot size<input id="f_lots" type="number" step="any" oninput="tcalc()" value="${t.lots??'0.10'}"></label>
+ <details class="full"><summary style="cursor:pointer;color:var(--mut)">Pip size and contract size (change if your broker is different)</summary>
+  <div class="grid" style="margin-top:10px"><label>Pip size (price move)<input id="f_pip" type="number" step="any" oninput="tcalc()" value="${t.pip??pc.pip}"></label>
+  <label>Contract size (units per 1 lot)<input id="f_con" type="number" step="any" oninput="tcalc()" value="${t.con??pc.c}"></label></div></details>
+ <div class="full"><div class="cards" id="calc_out" style="margin:0"></div><div id="calc_note" style="color:var(--mut);font-size:12px"></div></div>
+ <label>Risk ($, fills in from your stop loss and lot size)<input id="f_risk" type="number" step="any" oninput="riskTouched=true" value="${v('risk')}"></label>
  <label>Status<select id="f_status"><option value="open" ${t.status==='open'?'selected':''}>Open</option><option value="closed" ${t.status==='closed'?'selected':''}>Closed</option></select></label>
  <label>Result P/L ($, when closed)<input id="f_pnl" type="number" step="any" value="${t.status==='closed'?v('pnl'):''}"></label>
  <div class="full"><label>Rules checklist</label>${S.settings.rules.map(r=>`<label class="chk"><input type="checkbox" class="rule" value="${esc(r)}" ${(t.ticked||[]).includes(r)?'checked':''}>${esc(r)}</label>`).join('')||'<small>Add rules in Settings.</small>'}</div>
  <label class="full">Notes and emotions<textarea id="f_notes" rows="3">${v('notes')}</textarea></label>
  <div class="full"><button class="b" onclick="saveTrade()">Save trade</button></div></div>`;
+}
+const num=id=>parseFloat($('#f_'+id).value);
+function pairChange(){const c=PCFG[$('#f_pair').value];$('#f_pip').value=c.pip;$('#f_con').value=c.c;tcalc()}
+function tcalc(){
+ const out=$('#calc_out'); if(!out)return;
+ const en=num('entry'),sl=num('sl'),tp=num('tp'),lots=num('lots'),pip=num('pip'),con=num('con');
+ const ok=x=>Number.isFinite(x), pipOk=pip>0&&con>0;
+ const vpp=pipOk&&lots>0?pip*con*lots:NaN;
+ let dir=null;
+ if(ok(en)&&ok(sl)&&en!==sl){dir=sl<en?'Buy':'Sell';$('#f_dir').value=dir}
+ const rp=ok(en)&&ok(sl)&&pipOk?Math.abs(en-sl)/pip:NaN;
+ const tpips=ok(en)&&ok(tp)&&pipOk?Math.abs(tp-en)/pip:NaN;
+ const loss=ok(rp)&&ok(vpp)?rp*vpp:NaN, prof=ok(tpips)&&ok(vpp)?tpips*vpp:NaN;
+ const n1=x=>ok(x)?x.toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1}):'—';
+ const card=(l,v,c='')=>`<div class="card"><small>${l}</small><div class="big ${c}">${v}</div></div>`;
+ const wrong=dir&&ok(tp)&&((dir==='Buy'&&tp<=en)||(dir==='Sell'&&tp>=en));
+ out.innerHTML=card('Trade type',dir?dir.toUpperCase():'—',dir==='Buy'?'g':dir==='Sell'?'r':'')
+  +card('Risked pips',n1(rp))+card('Target pips',n1(tpips))
+  +card('Loss if stopped',ok(loss)?money(-loss):'—','r')+card('Profit at target',ok(prof)?money(prof):'—','g')
+  +card('Risk : Reward',ok(rp)&&ok(tpips)&&rp>0?'1 : '+(tpips/rp).toFixed(2):'—')
+  +card('Price distance to SL',ok(en)&&ok(sl)?+Math.abs(en-sl).toFixed(5):'—')
+  +card('Value per pip (your lots)',ok(vpp)?money(vpp):'—');
+ $('#calc_note').innerHTML=(wrong?'<span class="r">Your take profit is on the wrong side of your entry for a '+dir+' trade. Check the numbers.</span><br>':'')
+  +(pipOk?`${esc($('#f_pair').value)}: 1 pip = ${pip} price move. 1 lot = ${con} units, so about ${money(pip*con)} per pip per lot. Brokers differ, so check the pip size and contract size.`:'');
+ if(!riskTouched&&ok(loss))$('#f_risk').value=loss.toFixed(2);
 }
 function drop(k,label,src){
  return `<label class="drop"><b>${label}</b><span>Click to upload, or drop an image here</span><input type="file" accept="image/*" hidden onchange="pick('${k}',this)"><div class="prev" id="p_${k}">${src?`<img src="${src}">`:''}</div></label>`;
@@ -189,7 +221,7 @@ function saveTrade(){
  const g=id=>$('#f_'+id).value, pair=g('pair');
  if(!PAIRS.includes(pair)){alert('Choose a pair from the list.');return}
  const status=g('status');
- const o={id:editId||Date.now().toString(36),date:g('date'),pair,dir:g('dir'),entry:g('entry'),sl:g('sl'),tp:g('tp'),
+ const o={id:editId||Date.now().toString(36),date:g('date'),pair,dir:g('dir'),entry:g('entry'),sl:g('sl'),tp:g('tp'),lots:g('lots'),pip:g('pip'),con:g('con'),
   risk:parseFloat(g('risk'))||0,status,pnl:status==='closed'?(parseFloat(g('pnl'))||0):0,notes:g('notes'),
   ticked:[...document.querySelectorAll('.rule:checked')].map(x=>x.value),before:imgs.before,after:imgs.after};
  const i=S.trades.findIndex(x=>x.id===o.id);
@@ -285,6 +317,7 @@ function route(){
  document.querySelectorAll('#side a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
  $('#main').innerHTML=views[v]();
  if(v==='calculator')calc();
+ if(v==='new')tcalc();
  document.body.classList.remove('open');window.scrollTo(0,0);
 }
 addEventListener('hashchange',route);
