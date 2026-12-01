@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TATE TRADEZ | Trading Journal</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a1530">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 :root{--bg:#070b14;--panel:#0d1424;--side:#0b1a33;--line:#1b2640;--gold:#c9a227;--tx:#e6e9f0;--mut:#8791a7;--g:#2f9e63;--r:#d9534f}
 *{box-sizing:border-box}
@@ -15,7 +20,7 @@ a{color:inherit;text-decoration:none}
 #side a.on{background:#0a1226;border-left-color:var(--gold)}
 #side a:hover{background:#0a1226}
 #wrap{margin-left:240px}
-header{background:#0a1530;border-bottom:2px solid var(--gold);padding:14px 24px;display:flex;align-items:center;gap:14px}
+header{flex-wrap:wrap;background:#0a1530;border-bottom:2px solid var(--gold);padding:14px 24px;display:flex;align-items:center;gap:14px}
 header small{color:var(--mut);display:block}
 #burger{display:none;background:none;border:1px solid var(--line);color:var(--tx);border-radius:6px;padding:6px 10px;font-size:18px}
 main{max-width:1100px;margin:0 auto;padding:24px}
@@ -89,6 +94,7 @@ th{color:var(--mut);font-weight:500}
  <header>
   <button id="burger" aria-label="Open menu" onclick="document.body.classList.toggle('open')">☰</button>
   <div><h1 id="title" style="letter-spacing:.06em;color:var(--gold)">TATE TRADEZ</h1><small>Trading journal · log each trade with before and after screenshots</small></div>
+  <div id="accbox" style="margin-left:auto"></div>
  </header>
  <main id="main"></main>
 </div>
@@ -101,9 +107,13 @@ const PCFG={'XAUUSD':{pip:0.1,c:100},'NAS100':{pip:1,c:1},'SPX 500':{pip:1,c:1},
 let riskTouched=false;
 let S, editId=null, imgs={before:'',after:''}, cal=new Date();
 cal.setDate(1);
-try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-S=S||{settings:{name:'My Trading Journal',balance:5000,rules:['Waited for confirmation','Risked max 1%','Followed my plan','Set stop loss before entry']},trades:[]};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Storage is full. Export a backup, then delete old trades.')}};
+const mkAcc=(id,name,bal=5000)=>({id,name,settings:{balance:bal,rules:['Waited for confirmation','Risked max 1%','Followed my plan','Set stop loss before entry']},trades:[]});
+let DB;
+try{DB=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(DB&&DB.trades&&!DB.accounts)DB={active:'a1',accounts:[{id:'a1',name:'Main account',settings:DB.settings,trades:DB.trades}]};
+if(!DB||!DB.accounts||!DB.accounts.length)DB={active:'a1',accounts:[mkAcc('a1','Account 1')]};
+S=DB.accounts.find(a=>a.id===DB.active)||DB.accounts[0];DB.active=S.id;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){alert('Storage is full. Export a backup, then delete old trades.')}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const cls=n=>n>0?'g':n<0?'r':'';
@@ -291,28 +301,47 @@ function calc(){
 function settings(){
  const s=S.settings;
  return `<h2 style="margin-bottom:14px">Settings</h2><div class="panel grid">
+ <label>Account name<input id="s_name" value="${esc(S.name)}"></label>
  <label>Starting balance ($)<input id="s_bal" type="number" step="any" value="${s.balance}"></label>
  <label class="full">Trading rules (one per line)<textarea id="s_rules" rows="5">${esc(s.rules.join('\n'))}</textarea></label>
- <div class="full"><button class="b" onclick="saveSettings()">Save settings</button></div></div>
+ <div class="full"><button class="b" onclick="saveSettings()">Save settings</button> <button class="s d" onclick="delAcc()">Delete this account</button></div></div>
  <div class="panel" style="margin-top:16px"><h3 style="margin-bottom:6px">Backup</h3>
- <p style="color:var(--mut)">Trades are stored in this browser only. Export a backup regularly.</p>
+ <p style="color:var(--mut)">Trades are stored in this browser only. The backup includes all of your accounts. Export one regularly.</p>
  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="s" onclick="exportData()">Export backup</button>
  <label style="flex-direction:row;align-items:center">Import <input type="file" accept=".json" onchange="importData(this)"></label>
  <button class="s d" onclick="resetAll()">Delete everything</button></div></div>`;
 }
 function saveSettings(){
- S.settings.balance=parseFloat($('#s_bal').value)||0;
+ S.name=$('#s_name').value.trim()||S.name;S.settings.balance=parseFloat($('#s_bal').value)||0;
  S.settings.rules=$('#s_rules').value.split('\n').map(x=>x.trim()).filter(Boolean);
- save();alert('Settings saved.');
+ save();accUI();alert('Settings saved.');
 }
-function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='journal-backup.json';a.click()}
+function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(DB)],{type:'application/json'}));a.download='journal-backup.json';a.click()}
 function importData(inp){
  const f=inp.files[0];if(!f)return;const r=new FileReader();
- r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.trades||!d.settings)throw 0;S=d;save();route()}catch(e){alert('That file is not a valid backup.')}};
+ r.onload=()=>{try{const d=JSON.parse(r.result);if(d.accounts&&d.accounts.length){DB=d}else if(d.trades&&d.settings){const a={id:'a'+Date.now().toString(36),name:'Imported',settings:d.settings,trades:d.trades};DB.accounts.push(a);DB.active=a.id}else throw 0;S=DB.accounts.find(a=>a.id===DB.active)||DB.accounts[0];DB.active=S.id;save();route()}catch(e){alert('That file is not a valid backup.')}};
  r.readAsText(f);
 }
 function resetAll(){if(confirm('Delete ALL trades and settings? This cannot be undone.')){localStorage.removeItem(KEY);location.reload()}}
 
+function accUI(){
+ $('#accbox').innerHTML=`<select aria-label="Switch account" onchange="accChange(this.value)">${DB.accounts.map(a=>`<option value="${a.id}" ${a.id===DB.active?'selected':''}>${esc(a.name)}</option>`).join('')}<option value="__new">+ Add account</option></select>`;
+}
+function addAcc(){
+ const name=(prompt('Name for the new account (for example Prop 50k, Live, Demo)')||'').trim(); if(!name)return;
+ const bal=parseFloat(prompt('Starting balance in $','5000'));
+ const a=mkAcc('a'+Date.now().toString(36),name,Number.isFinite(bal)?bal:5000);
+ DB.accounts.push(a);DB.active=a.id;S=a;save();
+}
+function accChange(v){
+ if(v==='__new')addAcc(); else{DB.active=v;S=DB.accounts.find(a=>a.id===v);save()}
+ editId=null;location.hash==='#dashboard'||!location.hash?route():location.hash='#dashboard';
+}
+function delAcc(){
+ if(DB.accounts.length<2){alert('You need at least one account.');return}
+ if(!confirm('Delete "'+S.name+'" and all of its trades? This cannot be undone.'))return;
+ DB.accounts=DB.accounts.filter(a=>a!==S);S=DB.accounts[0];DB.active=S.id;save();route();
+}
 const views={dashboard,new:newTrade,journal,calendar,metrics,calculator,settings};
 function route(){
  const h=(location.hash||'#dashboard').slice(1), v=views[h]?h:'dashboard';
@@ -320,8 +349,10 @@ function route(){
  $('#main').innerHTML=views[v]();
  if(v==='calculator')calc();
  if(v==='new')tcalc();
+ accUI();
  document.body.classList.remove('open');window.scrollTo(0,0);
 }
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 addEventListener('hashchange',route);
 document.addEventListener('dragover',e=>{const d=e.target.closest&&e.target.closest('.drop');if(d){e.preventDefault();d.classList.add('over')}});
 document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.closest('.drop');if(d)d.classList.remove('over')});
